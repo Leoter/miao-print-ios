@@ -42,87 +42,124 @@ struct QRCodePrintView: View {
         switch codeMode {
         case .wifi:
             return wifiPassword.isEmpty ? "无密码" : "密码：\(wifiPassword)"
-        case .barcode:
-            return payload
-        case .qr:
+        case .barcode, .qr:
             return payload
         }
     }
 
     var body: some View {
         NavigationStack {
-            ScrollView {
-                VStack(spacing: 16) {
-                    Picker("类型", selection: $codeMode) {
-                        ForEach(CodeMode.allCases) { m in
-                            Text(m.rawValue).tag(m)
-                        }
-                    }
-                    .pickerStyle(.segmented)
-
-                    VStack(spacing: 12) {
-                        if codeMode == .wifi {
-                            TextField("Wi-Fi 名称 (SSID)", text: $wifiSSID)
-                                .textFieldStyle(.roundedBorder)
-                            TextField("Wi-Fi 密码", text: $wifiPassword)
-                                .textFieldStyle(.roundedBorder)
-                            Picker("加密方式", selection: $wifiSecurity) {
-                                Text("WPA / WPA2").tag("WPA")
-                                Text("WEP").tag("WEP")
-                                Text("无密码").tag("nopass")
-                            }
-                            .pickerStyle(.segmented)
-                        } else {
-                            HStack {
-                                TextField(codeMode == .barcode ? "输入字母/数字条码内容" : "输入网址、文本或单号", text: $payload)
-                                    .textFieldStyle(.roundedBorder)
+            VStack(spacing: 0) {
+                ScrollView {
+                    VStack(spacing: 16) {
+                        // Capsule mode switcher
+                        HStack(spacing: 6) {
+                            ForEach(CodeMode.allCases) { m in
+                                let selected = codeMode == m
                                 Button {
-                                    if let s = UIPasteboard.general.string {
-                                        payload = s
-                                    }
+                                    codeMode = m
                                 } label: {
-                                    Image(systemName: "doc.on.clipboard")
+                                    Text(m.rawValue)
+                                        .font(.subheadline.weight(.semibold))
+                                        .foregroundStyle(selected ? MiaoTheme.onAccent : .primary)
+                                        .frame(maxWidth: .infinity)
+                                        .padding(.vertical, 9)
+                                        .background(
+                                            Capsule().fill(selected ? MiaoTheme.accent : Color.clear)
+                                        )
                                 }
-                                .buttonStyle(.bordered)
+                                .buttonStyle(.plain)
+                            }
+                        }
+                        .padding(4)
+                        .background(MiaoTheme.surface)
+                        .clipShape(Capsule())
+                        .overlay(Capsule().stroke(MiaoTheme.border, lineWidth: 1))
+
+                        // Input card
+                        MiaoCard {
+                            VStack(spacing: 12) {
+                                if codeMode == .wifi {
+                                    TextField("Wi-Fi 名称 (SSID)", text: $wifiSSID)
+                                        .miaoInputField()
+                                    TextField("Wi-Fi 密码", text: $wifiPassword)
+                                        .miaoInputField()
+                                    HStack(spacing: 8) {
+                                        ForEach([("WPA", "WPA/WPA2"), ("WEP", "WEP"), ("nopass", "无密码")], id: \.0) { item in
+                                            let selected = wifiSecurity == item.0
+                                            Button {
+                                                wifiSecurity = item.0
+                                            } label: {
+                                                Text(item.1)
+                                                    .font(.caption.weight(.semibold))
+                                                    .foregroundStyle(selected ? MiaoTheme.onAccent : .primary)
+                                                    .frame(maxWidth: .infinity)
+                                                    .padding(.vertical, 8)
+                                                    .background(
+                                                        RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                                            .fill(selected ? MiaoTheme.accent : MiaoTheme.subtleSurface)
+                                                    )
+                                            }
+                                            .buttonStyle(.plain)
+                                        }
+                                    }
+                                } else {
+                                    HStack(spacing: 8) {
+                                        TextField(codeMode == .barcode ? "输入字母/数字条码内容" : "输入网址、文本或单号", text: $payload)
+                                            .miaoInputField()
+                                        Button {
+                                            if let s = UIPasteboard.general.string {
+                                                payload = s
+                                            }
+                                        } label: {
+                                            Image(systemName: "doc.on.clipboard")
+                                        }
+                                        .buttonStyle(MiaoSecondaryButtonStyle(compact: false))
+                                    }
+                                }
+
+                                TextField("顶部标题（可选）", text: $titleText)
+                                    .miaoInputField()
+                                TextField("底部备注（留空自动显示内容）", text: $subtitleText)
+                                    .miaoInputField()
                             }
                         }
 
-                        TextField("顶部标题（可选）", text: $titleText)
-                            .textFieldStyle(.roundedBorder)
-                        TextField("底部备注（留空自动显示内容）", text: $subtitleText)
-                            .textFieldStyle(.roundedBorder)
+                        if let job = previewJob {
+                            ThermalPaperPreviewCard(
+                                image: job.previewImage,
+                                widthPixels: job.widthPixels,
+                                heightLines: job.heightLines
+                            )
+                        }
                     }
-                    .padding(14)
-                    .background(Color(.secondarySystemGroupedBackground))
-                    .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    .padding(.horizontal, 16)
+                    .padding(.top, 12)
+                    .padding(.bottom, 20)
+                }
 
-                    if let job = previewJob {
-                        ThermalPaperPreviewCard(
-                            image: job.previewImage,
-                            widthPixels: job.widthPixels,
-                            heightLines: job.heightLines
-                        )
-                    }
-
+                // Bottom sticky print bar
+                VStack(spacing: 0) {
+                    Divider().overlay(MiaoTheme.border)
                     Button {
                         guard let job = previewJob else { return }
                         if !ble.isReadyToPrint {
                             switchToDeviceTab()
-                            ble.lastError = "请先连接喵喵机"
+                            ble.lastError = "请先在“设备”页连接喵喵机"
                             return
                         }
                         ble.printJob(job)
                     } label: {
                         Label("打印\(codeMode.rawValue)", systemImage: "printer.fill")
-                            .frame(maxWidth: .infinity)
                     }
-                    .buttonStyle(.borderedProminent)
-                    .controlSize(.large)
+                    .buttonStyle(MiaoPrimaryButtonStyle(isDisabled: previewJob == nil || ble.isPrinting))
                     .disabled(previewJob == nil || ble.isPrinting)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 10)
                 }
-                .padding(16)
+                .background(MiaoTheme.canvas)
             }
-            .background(Color(.systemGroupedBackground))
+            .background(MiaoTheme.canvas.ignoresSafeArea())
             .navigationTitle("二维码 / 条码")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

@@ -15,151 +15,229 @@ struct ImagePrintView: View {
 
     var body: some View {
         NavigationStack {
-            ScrollView {
-                VStack(spacing: 16) {
-                    // Source pickers
-                    HStack(spacing: 10) {
-                        PhotosPicker(selection: $selectedPhotoItem, matching: .images) {
-                            Label("相册", systemImage: "photo")
-                                .frame(maxWidth: .infinity)
-                        }
-                        .buttonStyle(.borderedProminent)
+            VStack(spacing: 0) {
+                ScrollView {
+                    VStack(spacing: 16) {
+                        // Top upload / preview zone
+                        if let job = processedJob {
+                            VStack(spacing: 10) {
+                                ThermalPaperPreviewCard(
+                                    image: job.previewImage,
+                                    widthPixels: job.widthPixels,
+                                    heightLines: job.heightLines
+                                )
 
-                        Button {
-                            if let img = UIPasteboard.general.image {
-                                sourceImage = img
-                                reprocess()
-                            } else {
-                                ble.lastError = "剪贴板里当前没有图片"
-                            }
-                        } label: {
-                            Label("剪贴板", systemImage: "doc.on.clipboard")
-                                .frame(maxWidth: .infinity)
-                        }
-                        .buttonStyle(.bordered)
+                                HStack(spacing: 10) {
+                                    PhotosPicker(selection: $selectedPhotoItem, matching: .images) {
+                                        Label("更换图片", systemImage: "photo.on.rectangle")
+                                            .frame(maxWidth: .infinity)
+                                    }
+                                    .buttonStyle(MiaoSecondaryButtonStyle(compact: true))
 
-                        if UIImagePickerController.isSourceTypeAvailable(.camera) {
-                            Button {
-                                showCamera = true
-                            } label: {
-                                Label("拍照", systemImage: "camera")
-                                    .frame(maxWidth: .infinity)
-                            }
-                            .buttonStyle(.bordered)
-                        }
-                    }
+                                    Button {
+                                        pasteFromClipboard()
+                                    } label: {
+                                        Label("剪贴板", systemImage: "doc.on.clipboard")
+                                            .frame(maxWidth: .infinity)
+                                    }
+                                    .buttonStyle(MiaoSecondaryButtonStyle(compact: true))
 
-                    // Preview area
-                    if let job = processedJob {
-                        ThermalPaperPreviewCard(
-                            image: job.previewImage,
-                            widthPixels: job.widthPixels,
-                            heightLines: job.heightLines
-                        )
-                    } else {
-                        VStack(spacing: 12) {
-                            Image(systemName: "photo.badge.plus")
-                                .font(.system(size: 44))
-                                .foregroundStyle(.secondary)
-                            Text("从相册选择照片、粘贴截图或直接拍照")
-                                .font(.subheadline)
-                                .foregroundStyle(.secondary)
-                            Text("支持 Atkinson / Floyd-Steinberg 等多种热敏抖动算法实时预览")
-                                .font(.caption)
-                                .foregroundStyle(.tertiary)
-                                .multilineTextAlignment(.center)
-                        }
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 52)
-                        .background(Color(.secondarySystemGroupedBackground))
-                        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-                    }
+                                    if UIImagePickerController.isSourceTypeAvailable(.camera) {
+                                        Button {
+                                            showCamera = true
+                                        } label: {
+                                            Label("拍照", systemImage: "camera")
+                                                .frame(maxWidth: .infinity)
+                                        }
+                                        .buttonStyle(MiaoSecondaryButtonStyle(compact: true))
+                                    }
 
-                    // Controls
-                    VStack(alignment: .leading, spacing: 14) {
-                        Text("热敏图像处理")
-                            .font(.headline)
-
-                        VStack(alignment: .leading, spacing: 6) {
-                            Picker("抖动算法", selection: $options.algorithm) {
-                                ForEach(DitherAlgorithm.allCases) { algo in
-                                    Text(algo.rawValue).tag(algo)
+                                    Button {
+                                        sourceImage = nil
+                                        processedJob = nil
+                                        selectedPhotoItem = nil
+                                    } label: {
+                                        Image(systemName: "xmark")
+                                    }
+                                    .buttonStyle(MiaoSecondaryButtonStyle(compact: true))
                                 }
                             }
-                            .pickerStyle(.segmented)
-                            Text(options.algorithm.subtitle)
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                        }
+                        } else {
+                            // Whole placeholder card is tappable to upload from photo library!
+                            VStack(spacing: 12) {
+                                PhotosPicker(selection: $selectedPhotoItem, matching: .images) {
+                                    VStack(spacing: 14) {
+                                        ZStack {
+                                            Circle()
+                                                .fill(MiaoTheme.bannerTint)
+                                                .frame(width: 70, height: 70)
+                                            Image(systemName: "photo.badge.plus")
+                                                .font(.system(size: 30, weight: .semibold))
+                                                .foregroundStyle(MiaoTheme.accent)
+                                        }
+                                        VStack(spacing: 5) {
+                                            Text("点击选择图片")
+                                                .font(.headline)
+                                                .foregroundStyle(.primary)
+                                            Text("支持实时黑白热敏抖动预览 · 宽度自动适配 \(ble.selectedModel.printWidthDots)px")
+                                                .font(.caption)
+                                                .foregroundStyle(.secondary)
+                                                .multilineTextAlignment(.center)
+                                        }
+                                    }
+                                    .frame(maxWidth: .infinity)
+                                    .padding(.vertical, 44)
+                                    .padding(.horizontal, 16)
+                                    .background(MiaoTheme.subtleSurface)
+                                    .clipShape(RoundedRectangle(cornerRadius: MiaoTheme.cardCornerRadius, style: .continuous))
+                                    .overlay(
+                                        RoundedRectangle(cornerRadius: MiaoTheme.cardCornerRadius, style: .continuous)
+                                            .stroke(MiaoTheme.accent.opacity(0.28), style: StrokeStyle(lineWidth: 1.5, dash: [7, 5]))
+                                    )
+                                }
+                                .buttonStyle(.plain)
 
-                        VStack(alignment: .leading, spacing: 4) {
-                            HStack {
-                                Text("黑白阈值")
-                                Spacer()
-                                Text("\(options.threshold)").font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                                HStack(spacing: 10) {
+                                    PhotosPicker(selection: $selectedPhotoItem, matching: .images) {
+                                        Label("相册选图", systemImage: "photo")
+                                            .frame(maxWidth: .infinity)
+                                    }
+                                    .buttonStyle(MiaoSecondaryButtonStyle(compact: false))
+
+                                    Button {
+                                        pasteFromClipboard()
+                                    } label: {
+                                        Label("粘贴剪贴板", systemImage: "doc.on.clipboard")
+                                            .frame(maxWidth: .infinity)
+                                    }
+                                    .buttonStyle(MiaoSecondaryButtonStyle(compact: false))
+
+                                    if UIImagePickerController.isSourceTypeAvailable(.camera) {
+                                        Button {
+                                            showCamera = true
+                                        } label: {
+                                            Label("拍照", systemImage: "camera")
+                                        }
+                                        .buttonStyle(MiaoSecondaryButtonStyle(compact: false))
+                                    }
+                                }
                             }
-                            Slider(value: Binding(
-                                get: { Double(options.threshold) },
-                                set: { options.threshold = Int($0) }
-                            ), in: 40...220, step: 1)
                         }
 
-                        VStack(alignment: .leading, spacing: 4) {
-                            HStack {
-                                Text("亮度微调")
-                                Spacer()
-                                Text(String(format: "%+.0f%%", options.brightness * 100))
-                                    .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                        // Algorithm & Tuning Card
+                        MiaoSectionHeader(title: "热敏图像处理", trailing: ble.selectedModel.shortName)
+
+                        MiaoCard {
+                            VStack(alignment: .leading, spacing: 16) {
+                                // Algorithm pills
+                                VStack(alignment: .leading, spacing: 8) {
+                                    HStack {
+                                        Text("抖动模式")
+                                            .font(.subheadline.weight(.semibold))
+                                        Spacer()
+                                        Button("重置") {
+                                            options = ThermalProcessOptions(targetWidth: ble.selectedModel.printWidthDots)
+                                        }
+                                        .buttonStyle(MiaoSecondaryButtonStyle(compact: true))
+                                    }
+
+                                    LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 8) {
+                                        ForEach(DitherAlgorithm.allCases) { algo in
+                                            let selected = options.algorithm == algo
+                                            Button {
+                                                options.algorithm = algo
+                                            } label: {
+                                                Text(algo.rawValue)
+                                                    .font(.caption.weight(.semibold))
+                                                    .foregroundStyle(selected ? MiaoTheme.onAccent : .primary)
+                                                    .frame(maxWidth: .infinity)
+                                                    .padding(.vertical, 9)
+                                                    .background(
+                                                        RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                                            .fill(selected ? MiaoTheme.accent : MiaoTheme.subtleSurface)
+                                                    )
+                                            }
+                                            .buttonStyle(.plain)
+                                        }
+                                    }
+
+                                    Text(options.algorithm.subtitle)
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                }
+
+                                Divider().overlay(MiaoTheme.border)
+
+                                sliderRow(
+                                    title: "黑白阈值",
+                                    valueText: "\(options.threshold)",
+                                    value: Binding(
+                                        get: { Double(options.threshold) },
+                                        set: { options.threshold = Int($0) }
+                                    ),
+                                    range: 40...220,
+                                    step: 1
+                                )
+
+                                sliderRow(
+                                    title: "亮度微调",
+                                    valueText: String(format: "%+.0f%%", options.brightness * 100),
+                                    value: $options.brightness,
+                                    range: -0.4...0.4,
+                                    step: 0.02
+                                )
+
+                                sliderRow(
+                                    title: "对比度",
+                                    valueText: String(format: "%.2fx", options.contrast),
+                                    value: $options.contrast,
+                                    range: 0.6...2.0,
+                                    step: 0.05
+                                )
+
+                                Divider().overlay(MiaoTheme.border)
+
+                                Toggle("旋转 90°（长条竖打）", isOn: $options.rotate90Clockwise)
+                                    .font(.subheadline)
+                                Toggle("黑白反色", isOn: $options.invert)
+                                    .font(.subheadline)
                             }
-                            Slider(value: $options.brightness, in: -0.4...0.4, step: 0.02)
-                        }
-
-                        VStack(alignment: .leading, spacing: 4) {
-                            HStack {
-                                Text("对比度")
-                                Spacer()
-                                Text(String(format: "%.2fx", options.contrast))
-                                    .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
-                            }
-                            Slider(value: $options.contrast, in: 0.6...2.0, step: 0.05)
-                        }
-
-                        HStack {
-                            Toggle("旋转 90°（长条竖打）", isOn: $options.rotate90Clockwise)
-                        }
-                        Toggle("黑白反色", isOn: $options.invert)
-
-                        HStack {
-                            Button("重置参数") {
-                                options = ThermalProcessOptions(targetWidth: ble.selectedModel.printWidthDots)
-                            }
-                            .font(.footnote)
-                            Spacer()
                         }
                     }
-                    .padding(14)
-                    .background(Color(.secondarySystemGroupedBackground))
-                    .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    .padding(.horizontal, 16)
+                    .padding(.top, 12)
+                    .padding(.bottom, 20)
+                }
 
+                // Bottom sticky print bar
+                VStack(spacing: 0) {
+                    Divider().overlay(MiaoTheme.border)
                     Button {
                         guard let job = processedJob else { return }
                         if !ble.isReadyToPrint {
                             switchToDeviceTab()
-                            ble.lastError = "请先连接喵喵机"
+                            ble.lastError = "请先在“设备”页连接喵喵机"
                             return
                         }
                         ble.printJob(job)
                     } label: {
-                        Label("打印此图片", systemImage: "printer.fill")
-                            .frame(maxWidth: .infinity)
+                        HStack(spacing: 8) {
+                            if isProcessing {
+                                ProgressView().tint(MiaoTheme.onAccent)
+                            } else {
+                                Image(systemName: "printer.fill")
+                            }
+                            Text(processedJob == nil ? "请先选择图片" : "立即打印图片")
+                        }
                     }
-                    .buttonStyle(.borderedProminent)
-                    .controlSize(.large)
+                    .buttonStyle(MiaoPrimaryButtonStyle(isDisabled: processedJob == nil || ble.isPrinting || isProcessing))
                     .disabled(processedJob == nil || ble.isPrinting || isProcessing)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 10)
                 }
-                .padding(16)
+                .background(MiaoTheme.canvas)
             }
-            .background(Color(.systemGroupedBackground))
+            .background(MiaoTheme.canvas.ignoresSafeArea())
             .navigationTitle("图片打印")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -191,6 +269,35 @@ struct ImagePrintView: View {
                     reprocess()
                 }
             }
+        }
+    }
+
+    private func sliderRow(
+        title: String,
+        valueText: String,
+        value: Binding<Double>,
+        range: ClosedRange<Double>,
+        step: Double
+    ) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack {
+                Text(title).font(.subheadline)
+                Spacer()
+                Text(valueText)
+                    .font(.caption.monospacedDigit().weight(.medium))
+                    .foregroundStyle(MiaoTheme.accent)
+            }
+            Slider(value: value, in: range, step: step)
+                .tint(MiaoTheme.accent)
+        }
+    }
+
+    private func pasteFromClipboard() {
+        if let img = UIPasteboard.general.image {
+            sourceImage = img
+            reprocess()
+        } else {
+            ble.lastError = "剪贴板里当前没有图片"
         }
     }
 

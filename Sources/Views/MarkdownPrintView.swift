@@ -22,18 +22,40 @@ struct MarkdownPrintView: View {
         var id: String { rawValue }
     }
 
+    private var isEmptyText: Bool {
+        markdownText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
     var body: some View {
         NavigationStack {
             VStack(spacing: 0) {
-                // Mode switch + templates
+                // Top control bar
                 HStack(spacing: 10) {
-                    Picker("模式", selection: $mode) {
+                    // Warm capsule segmented switcher
+                    HStack(spacing: 4) {
                         ForEach(EditorMode.allCases) { m in
-                            Text(m.rawValue).tag(m)
+                            let selected = mode == m
+                            Button {
+                                mode = m
+                            } label: {
+                                Text(m.rawValue)
+                                    .font(.caption.weight(.semibold))
+                                    .foregroundStyle(selected ? MiaoTheme.onAccent : .primary)
+                                    .padding(.horizontal, 14)
+                                    .padding(.vertical, 7)
+                                    .background(
+                                        Capsule().fill(selected ? MiaoTheme.accent : Color.clear)
+                                    )
+                            }
+                            .buttonStyle(.plain)
                         }
                     }
-                    .pickerStyle(.segmented)
-                    .frame(width: 150)
+                    .padding(3)
+                    .background(MiaoTheme.surface)
+                    .clipShape(Capsule())
+                    .overlay(Capsule().stroke(MiaoTheme.border, lineWidth: 1))
+
+                    Spacer()
 
                     Menu {
                         ForEach(MarkdownTemplate.presets) { preset in
@@ -61,24 +83,23 @@ struct MarkdownPrintView: View {
                         }
                     } label: {
                         Label("模板", systemImage: "sparkles.rectangle.stack")
-                            .font(.subheadline.weight(.medium))
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(MiaoTheme.accent)
+                            .padding(.horizontal, 12)
+                            .frame(minHeight: 32)
+                            .background(Capsule().fill(MiaoTheme.bannerTint))
+                            .overlay(Capsule().stroke(MiaoTheme.border, lineWidth: 1))
                     }
-                    .buttonStyle(.bordered)
-                    .controlSize(.small)
-
-                    Spacer()
 
                     Button {
                         showStyleSheet = true
                     } label: {
-                        Image(systemName: "textformat.size")
+                        Label("排版", systemImage: "textformat.size")
                     }
-                    .buttonStyle(.bordered)
-                    .controlSize(.small)
+                    .buttonStyle(MiaoSecondaryButtonStyle(compact: true))
                 }
                 .padding(.horizontal, 16)
                 .padding(.vertical, 10)
-                .background(Color(.systemGroupedBackground))
 
                 if mode == .edit {
                     editorContent
@@ -86,42 +107,42 @@ struct MarkdownPrintView: View {
                     previewContent
                 }
 
-                // Bottom action bar
-                HStack(spacing: 12) {
-                    Button {
-                        editorFocused = false
-                        mode = .preview
-                        triggerRender()
-                    } label: {
-                        Label("刷新预览", systemImage: "eye")
-                            .frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(.bordered)
-                    .controlSize(.large)
-                    .disabled(markdownText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || isRendering)
-
-                    Button {
-                        editorFocused = false
-                        renderAndPrint()
-                    } label: {
-                        if isRendering {
-                            ProgressView()
-                                .tint(.white)
-                                .frame(maxWidth: .infinity)
-                        } else {
-                            Label("立即打印", systemImage: "printer.fill")
-                                .frame(maxWidth: .infinity)
+                // Bottom sticky bar
+                VStack(spacing: 0) {
+                    Divider().overlay(MiaoTheme.border)
+                    HStack(spacing: 10) {
+                        Button {
+                            editorFocused = false
+                            mode = .preview
+                            triggerRender()
+                        } label: {
+                            Label("刷新预览", systemImage: "eye")
                         }
+                        .buttonStyle(MiaoSecondaryButtonStyle(compact: false))
+                        .disabled(isEmptyText || isRendering)
+
+                        Button {
+                            editorFocused = false
+                            renderAndPrint()
+                        } label: {
+                            HStack(spacing: 8) {
+                                if isRendering {
+                                    ProgressView().tint(MiaoTheme.onAccent)
+                                } else {
+                                    Image(systemName: "printer.fill")
+                                }
+                                Text("立即打印")
+                            }
+                        }
+                        .buttonStyle(MiaoPrimaryButtonStyle(isDisabled: isEmptyText || isRendering || ble.isPrinting))
+                        .disabled(isEmptyText || isRendering || ble.isPrinting)
                     }
-                    .buttonStyle(.borderedProminent)
-                    .controlSize(.large)
-                    .disabled(markdownText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || isRendering || ble.isPrinting)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 10)
                 }
-                .padding(.horizontal, 16)
-                .padding(.vertical, 10)
-                .background(Color(.systemBackground))
-                .overlay(Divider(), alignment: .top)
+                .background(MiaoTheme.canvas)
             }
+            .background(MiaoTheme.canvas.ignoresSafeArea())
             .navigationTitle("Markdown 打印")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -130,7 +151,7 @@ struct MarkdownPrintView: View {
                 }
                 ToolbarItemGroup(placement: .keyboard) {
                     ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 10) {
+                        HStack(spacing: 8) {
                             snippetButton("# 标题", insert: "\n# ")
                             snippetButton("待办", insert: "\n- [ ] ")
                             snippetButton("加粗", insert: "**加粗**")
@@ -166,38 +187,46 @@ struct MarkdownPrintView: View {
             TextEditor(text: $markdownText)
                 .font(.system(.body, design: .monospaced))
                 .focused($editorFocused)
-                .padding(12)
+                .padding(14)
                 .scrollContentBackground(.hidden)
-                .background(Color(.secondarySystemGroupedBackground))
-                .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .background(MiaoTheme.surface)
+                .clipShape(RoundedRectangle(cornerRadius: MiaoTheme.cardCornerRadius, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: MiaoTheme.cardCornerRadius, style: .continuous)
+                        .stroke(MiaoTheme.border, lineWidth: 1)
+                )
                 .padding(.horizontal, 16)
-                .padding(.bottom, 10)
+                .padding(.bottom, 12)
         }
-        .background(Color(.systemGroupedBackground))
     }
 
     private var previewContent: some View {
         ScrollView {
             VStack(spacing: 14) {
                 if isRendering {
-                    VStack(spacing: 10) {
-                        ProgressView()
-                        Text("正在按 \(ble.selectedModel.printWidthDots)px 宽度排版渲染...")
-                            .font(.footnote)
-                            .foregroundStyle(.secondary)
+                    MiaoCard {
+                        VStack(spacing: 10) {
+                            ProgressView().tint(MiaoTheme.accent)
+                            Text("正在按 \(ble.selectedModel.printWidthDots)px 宽度排版渲染...")
+                                .font(.footnote)
+                                .foregroundStyle(.secondary)
+                        }
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 48)
                     }
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 60)
                 } else if let err = renderError {
-                    VStack(spacing: 8) {
-                        Image(systemName: "exclamationmark.triangle")
-                            .font(.largeTitle)
-                            .foregroundStyle(.orange)
-                        Text(err)
-                            .font(.footnote)
-                            .foregroundStyle(.secondary)
+                    MiaoCard {
+                        VStack(spacing: 8) {
+                            Image(systemName: "exclamationmark.triangle")
+                                .font(.largeTitle)
+                                .foregroundStyle(.orange)
+                            Text(err)
+                                .font(.footnote)
+                                .foregroundStyle(.secondary)
+                        }
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 36)
                     }
-                    .padding(.vertical, 50)
                 } else if let job = previewJob {
                     ThermalPaperPreviewCard(
                         image: job.previewImage,
@@ -205,24 +234,25 @@ struct MarkdownPrintView: View {
                         heightLines: job.heightLines
                     )
                 } else {
-                    Text("点击“刷新预览”查看热敏纸排版效果")
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                        .padding(.vertical, 60)
+                    MiaoCard {
+                        Text("点击下方“刷新预览”查看热敏纸排版效果")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 48)
+                    }
                 }
             }
-            .padding(16)
+            .padding(.horizontal, 16)
+            .padding(.bottom, 16)
         }
-        .background(Color(.systemGroupedBackground))
     }
 
     private func snippetButton(_ label: String, insert: String) -> some View {
         Button(label) {
             markdownText.append(insert)
         }
-        .font(.caption.weight(.medium))
-        .buttonStyle(.bordered)
-        .controlSize(.mini)
+        .buttonStyle(MiaoSecondaryButtonStyle(compact: true))
     }
 
     private func triggerRender() {
@@ -305,39 +335,53 @@ private struct MarkdownStyleSheet: View {
 
     var body: some View {
         NavigationStack {
-            Form {
-                Section("字体与排版") {
-                    VStack(alignment: .leading) {
-                        HStack {
-                            Text("基准字号")
-                            Spacer()
-                            Text("\(Int(style.fontSize)) px").foregroundStyle(.secondary)
+            ScrollView {
+                VStack(spacing: 16) {
+                    MiaoSectionHeader(title: "字体与排版")
+                    MiaoCard {
+                        VStack(spacing: 14) {
+                            VStack(alignment: .leading, spacing: 4) {
+                                HStack {
+                                    Text("基准字号").font(.subheadline)
+                                    Spacer()
+                                    Text("\(Int(style.fontSize)) px").font(.caption.monospacedDigit()).foregroundStyle(MiaoTheme.accent)
+                                }
+                                Slider(value: $style.fontSize, in: 20...44, step: 2).tint(MiaoTheme.accent)
+                            }
+                            VStack(alignment: .leading, spacing: 4) {
+                                HStack {
+                                    Text("行距倍率").font(.subheadline)
+                                    Spacer()
+                                    Text(String(format: "%.2f", style.lineHeight)).font(.caption.monospacedDigit()).foregroundStyle(MiaoTheme.accent)
+                                }
+                                Slider(value: $style.lineHeight, in: 1.15...2.0, step: 0.05).tint(MiaoTheme.accent)
+                            }
+                            VStack(alignment: .leading, spacing: 4) {
+                                HStack {
+                                    Text("左右边距").font(.subheadline)
+                                    Spacer()
+                                    Text("\(Int(style.horizontalPadding)) px").font(.caption.monospacedDigit()).foregroundStyle(MiaoTheme.accent)
+                                }
+                                Slider(value: $style.horizontalPadding, in: 8...48, step: 2).tint(MiaoTheme.accent)
+                            }
                         }
-                        Slider(value: $style.fontSize, in: 20...44, step: 2)
                     }
-                    VStack(alignment: .leading) {
-                        HStack {
-                            Text("行距倍率")
-                            Spacer()
-                            Text(String(format: "%.2f", style.lineHeight)).foregroundStyle(.secondary)
+
+                    MiaoSectionHeader(title: "小票装饰")
+                    MiaoCard {
+                        VStack(spacing: 12) {
+                            Toggle("显示顶部日期时间栏", isOn: $style.showHeaderTimestamp)
+                                .font(.subheadline)
+                            Divider().overlay(MiaoTheme.border)
+                            Toggle("添加小票边框", isOn: $style.showReceiptBorder)
+                                .font(.subheadline)
                         }
-                        Slider(value: $style.lineHeight, in: 1.15...2.0, step: 0.05)
-                    }
-                    VStack(alignment: .leading) {
-                        HStack {
-                            Text("左右边距")
-                            Spacer()
-                            Text("\(Int(style.horizontalPadding)) px").foregroundStyle(.secondary)
-                        }
-                        Slider(value: $style.horizontalPadding, in: 8...48, step: 2)
                     }
                 }
-                Section("小票装饰") {
-                    Toggle("显示顶部日期时间栏", isOn: $style.showHeaderTimestamp)
-                    Toggle("添加小票边框", isOn: $style.showReceiptBorder)
-                }
+                .padding(16)
             }
-            .navigationTitle("Markdown 排版设置")
+            .background(MiaoTheme.canvas.ignoresSafeArea())
+            .navigationTitle("Markdown 排版")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
@@ -345,6 +389,7 @@ private struct MarkdownStyleSheet: View {
                         onApply()
                         dismiss()
                     }
+                    .fontWeight(.semibold)
                 }
             }
         }
