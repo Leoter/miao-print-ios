@@ -1,0 +1,58 @@
+name: MiaoPrint
+options:
+  bundleIdPrefix: com.leoter
+  deploymentTarget:
+    iOS: "16.0"
+targets:
+  MiaoPrint:
+    type: application
+    platform: iOS
+    deploymentTarget: "16.0"
+    sources:
+      - path: Sources
+      - path: Resources/Assets.xcassets
+    info:
+      path: Resources/Info.plist
+      properties:
+        CFBundleDisplayName: MiaoPrint
+        CFBundleDevelopmentRegion: zh_CN
+        CFBundleLocalizations:
+          - zh_CN
+        LSRequiresIPhoneOS: true
+        UILaunchScreen:
+          UIColorName: ""
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        UISupportedInterfaceOrientations~ipad:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        NSBluetoothAlwaysUsageDescription: "MiaoPrint 需要蓝牙权限以搜索并直连喵喵机（Paperang）热敏打印机，无需登录账号。"
+        NSBluetoothPeripheralUsageDescription: "MiaoPrint 需要蓝牙权限以向喵喵机发送打印数据与查询状态。"
+        NSPhotoLibraryUsageDescription: "MiaoPrint 需要访问相册以选择照片进行热敏抖动预览和打印。"
+        NSCameraUsageDescription: "MiaoPrint 需要使用相机拍照并进行热敏打印。"
+        UIFileSharingEnabled: true
+        LSSupportsOpeningDocumentsInPlace: true
+    entitlements:
+      path: MiaoPrint.entitlements
+      properties: {}
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.leoter.miaoprint
+        PRODUCT_NAME: MiaoPrint
+        MARKETING_VERSION: "1.0.0"
+        CURRENT_PROJECT_VERSION: "1"
+        SWIFT_VERSION: "5.0"
+        TARGETED_DEVICE_FAMILY: "1,2"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS: YES
+        ENABLE_USER_SCRIPT_SANDBOXING: NO
+        CODE_SIGNING_ALLOWED: NO
+        CODE_SIGNING_REQUIRED: NO
+        STRIP_INSTALLED_PRODUCT: YES
+        STRIP_STYLE: debugging
