@@ -225,7 +225,7 @@ struct BLEDiagnosticsView: View {
                     Text("288 B (P2 4行 · 保守)").tag(288)
                 }
                 Toggle("浓度指令用 1 字节 (兼容旧固件)", isOn: $ble.useSingleByteDensity)
-                Toggle("使用标准 CRC32 种子 (0x00000000)", isOn: $ble.useStandardCRCSeed)
+                Toggle("跳过密钥握手（直用 0x35769521）", isOn: $ble.useStandardCRCSeed)
             }
 
             Section("已发现的 GATT 特征（点击可手动切换通道）") {
@@ -299,5 +299,14 @@ struct BLEDiagnosticsView: View {
         }
         .navigationTitle("BLE 诊断")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .navigationBarTrailing) {
+                Button(copied ? "已复制" : "复制日志") {
+                    UIPasteboard.general.string = ble.exportedLogText
+                    copied = true
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { copied = false }
+                }
+            }
+        }
     }
 }

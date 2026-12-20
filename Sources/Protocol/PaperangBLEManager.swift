@@ -118,8 +118,11 @@ final class PaperangBLEManager: NSObject, ObservableObject {
         didSet { UserDefaults.standard.set(useStandardCRCSeed, forKey: Keys.standardCRC) }
     }
 
-    var currentCRCSeed: UInt32 {
-        useStandardCRCSeed ? PaperangProtocol.standardCRCSeed : PaperangProtocol.defaultCRCSeed
+    /// Handshake packet (SET_CRC_KEY = 0x18) always authenticates against factory seed 0x35769521
+    /// and carries payload (newKey ^ 0x35769521). Sending 0x35769521 XORs the printer's session key
+    /// to 0x00000000, so all subsequent frames (TX & RX) use 0x00000000 unless legacy mode is toggled.
+    var sessionCRCSeed: UInt32 {
+        useStandardCRCSeed ? PaperangProtocol.defaultCRCSeed : PaperangProtocol.standardCRCSeed
     }
 
     var visiblePrinters: [DiscoveredPrinter] {
@@ -288,16 +291,27 @@ final class PaperangBLEManager: NSObject, ObservableObject {
     }
 
     // MARK: - High-level Printer Commands
+    private func performCRCHandshake() async {
+        guard !useStandardCRCSeed else { return }
+        // Payload = 0x35769521 ^ 0x00000000 = 0x35769521, signed with factory seed 0x35769521.
+        // Firmware computes newKey = payload ^ 0x35769521 = 0x00000000 for all subsequent packets.
+        let pkt = PaperangProtocol.makeRegisterCRCKeyPacket(
+            key: PaperangProtocol.defaultCRCSeed,
+            crcSeed: PaperangProtocol.defaultCRCSeed
+        )
+        await sendFrame(pkt, label: "SET_CRC_KEY(->0x00000000)")
+        try? await Task.sleep(nanoseconds: 100_000_000)
+    }
+
     func refreshDeviceStatus() {
         guard isReadyToPrint else { return }
         Task {
-            log("INFO", "查询设备信息与状态...")
-            await sendFrame(PaperangProtocol.makeRegisterCRCKeyPacket(key: currentCRCSeed, crcSeed: currentCRCSeed), label: "SET_CRC_KEY")
-            try? await Task.sleep(nanoseconds: 80_000_000)
+            log("INFO", "查询设备信息与状态 (sessionCRC=0x\(String(format: "%08X", sessionCRCSeed)))...")
+            await performCRCHandshake()
             let queries: [PaperangCommand] = [.getModel, .getVersion, .getBattery, .getVoltage, .getTemp, .getHeatDensity, .getStatus, .getSN]
             for cmd in queries {
                 guard isReadyToPrint else { break }
-                await sendFrame(PaperangProtocol.makeGetPacket(cmd, crcSeed: currentCRCSeed), label: cmd.description)
+                await sendFrame(PaperangProtocol.makeGetPacket(cmd, crcSeed: sessionCRCSeed), label: cmd.description)
                 try? await Task.sleep(nanoseconds: 120_000_000)
             }
         }
@@ -309,7 +323,7 @@ final class PaperangBLEManager: NSObject, ObservableObject {
             let pkt = PaperangProtocol.makeSetHeatDensityPacket(
                 density: heatDensity,
                 useSingleByte: useSingleByteDensity,
-                crcSeed: currentCRCSeed
+                crcSeed: sessionCRCSeed
             )
             await sendFrame(pkt, label: "SET_HEAT_DENSITY(\(heatDensity))")
         }
@@ -319,16 +333,15 @@ final class PaperangBLEManager: NSObject, ObservableObject {
         guard isReadyToPrint else { return }
         let clamped = UInt16(max(1, min(1000, lines)))
         Task {
-            await sendFrame(PaperangProtocol.makeFeedPacket(lines: clamped, crcSeed: currentCRCSeed), label: "FEED(\(clamped))")
+            await sendFrame(PaperangProtocol.makeFeedPacket(lines: clamped, crcSeed: sessionCRCSeed), label: "FEED(\(clamped))")
         }
     }
 
     func printHardwareSelfTest() {
         guard isReadyToPrint else { return }
         Task {
-            await sendFrame(PaperangProtocol.makeRegisterCRCKeyPacket(key: currentCRCSeed, crcSeed: currentCRCSeed), label: "SET_CRC_KEY")
-            try? await Task.sleep(nanoseconds: 60_000_000)
-            await sendFrame(PaperangProtocol.makeTestPagePacket(crcSeed: currentCRCSeed), label: "PRINT_TEST_PAGE")
+            await performCRCHandshake()
+            await sendFrame(PaperangProtocol.makeTestPagePacket(crcSeed: sessionCRCSeed), label: "PRINT_TEST_PAGE")
         }
     }
 
@@ -365,7 +378,7 @@ final class PaperangBLEManager: NSObject, ObservableObject {
                 self.activePrintTask = nil
             }
 
-            let seed = self.currentCRCSeed
+            let seed = self.sessionCRCSeed
             let packets = PaperangProtocol.makeBitmapPackets(
                 bitmapData: job.bitmapData,
                 widthBytes: job.widthBytes,
@@ -380,8 +393,7 @@ final class PaperangBLEManager: NSObject, ObservableObject {
             self.log("INFO", "开始打印任务: \(job.widthPixels)x\(job.heightLines)px, \(job.bitmapData.count)B, 分 \(packets.count) 帧")
 
             // 1. Handshake & config
-            await self.sendFrame(PaperangProtocol.makeRegisterCRCKeyPacket(key: seed, crcSeed: seed), label: "SET_CRC_KEY")
-            try? await Task.sleep(nanoseconds: 40_000_000)
+            await self.performCRCHandshake()
             await self.sendFrame(PaperangProtocol.makeSetPaperTypePacket(0, crcSeed: seed), label: "SET_PAPER_TYPE(0)")
             try? await Task.sleep(nanoseconds: 40_000_000)
             await self.sendFrame(
@@ -674,6 +686,8 @@ final class PaperangBLEManager: NSObject, ObservableObject {
                 deviceInfo.heatDensity = d
             } else if let d = frame.payload.first {
                 deviceInfo.heatDensity = Int(d)
+                // Printer reported 1-byte density, auto-align density write format
+                useSingleByteDensity = true
             }
         case .sentStatus:
             deviceInfo.statusHex = frame.payload.hexString
@@ -835,7 +849,7 @@ extension PaperangBLEManager: CBPeripheralDelegate {
     nonisolated func peripheral(_ peripheral: CBPeripheral, didUpdateValueFor characteristic: CBCharacteristic, error: Error?) {
         guard error == nil, let value = characteristic.value, !value.isEmpty else { return }
         Task { @MainActor in
-            let frames = self.frameParser.append(value, crcSeed: self.currentCRCSeed)
+            let frames = self.frameParser.append(value, crcSeed: self.sessionCRCSeed)
             if frames.isEmpty {
                 self.log("RX", "Raw (\(value.count)B): \(value.hexString)")
             } else {
