@@ -1,5 +1,6 @@
 import CoreBluetooth
 import Foundation
+import UIKit
 
 struct DiscoveredPrinter: Identifiable, Equatable {
     let id: UUID
@@ -74,12 +75,14 @@ final class PaperangBLEManager: NSObject, ObservableObject {
     @Published var showAllBLEDevices: Bool = false
     @Published var discoveredPrinters: [DiscoveredPrinter] = []
     @Published var connectedPeripheral: CBPeripheral?
+    @Published var connectingPeripheralID: UUID?
     @Published var connectionStatusText: String = "未连接"
     @Published var isReadyToPrint: Bool = false
     @Published var isPrinting: Bool = false
     @Published var printProgress: Double = 0
     @Published var printStatusMessage: String = ""
     @Published var lastError: String?
+    @Published var toastMessage: String?
 
     // MARK: - Device Telemetry & GATT Discovery
     @Published var deviceInfo = PrinterDeviceInfo()
@@ -207,6 +210,16 @@ final class PaperangBLEManager: NSObject, ObservableObject {
         return lines.joined(separator: "\n")
     }
 
+    func showToast(_ message: String) {
+        toastMessage = message
+        Task {
+            try? await Task.sleep(nanoseconds: 2_200_000_000)
+            if self.toastMessage == message {
+                self.toastMessage = nil
+            }
+        }
+    }
+
     // MARK: - Scan / Connect
     func startScan() {
         guard centralManager.state == .poweredOn else {
@@ -243,6 +256,7 @@ final class PaperangBLEManager: NSObject, ObservableObject {
         }
         connectionStatusText = "正在连接 \(printer.name)..."
         log("INFO", "连接外设 \(printer.name) (\(printer.id.uuidString))")
+        connectingPeripheralID = printer.id
         connectedPeripheral = printer.peripheral
         printer.peripheral.delegate = self
         centralManager.connect(printer.peripheral, options: nil)
@@ -443,6 +457,8 @@ final class PaperangBLEManager: NSObject, ObservableObject {
             self.printProgress = 1.0
             self.printStatusMessage = "打印完成"
             self.log("INFO", "打印任务发送完成")
+            UINotificationFeedbackGenerator().notificationOccurred(.success)
+            self.showToast("已发送到喵喵机")
         }
     }
 
@@ -523,6 +539,7 @@ final class PaperangBLEManager: NSObject, ObservableObject {
     // MARK: - Helpers
     private func cleanupConnectionState() {
         connectedPeripheral = nil
+        connectingPeripheralID = nil
         writeCharacteristic = nil
         notifyCharacteristic = nil
         activeWriteCharacteristicUUID = nil
@@ -769,6 +786,7 @@ extension PaperangBLEManager: CBCentralManagerDelegate {
     nonisolated func centralManager(_ central: CBCentralManager, didConnect peripheral: CBPeripheral) {
         Task { @MainActor in
             UserDefaults.standard.set(peripheral.identifier.uuidString, forKey: Keys.lastPeripheralID)
+            self.connectingPeripheralID = nil
             self.connectionStatusText = "已连接，正在发现服务..."
             self.discoveredCharacteristics.removeAll()
             self.characteristicLookup.removeAll()

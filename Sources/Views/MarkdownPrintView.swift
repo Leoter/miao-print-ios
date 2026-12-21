@@ -5,7 +5,7 @@ struct MarkdownPrintView: View {
     @EnvironmentObject var ble: PaperangBLEManager
     var switchToDeviceTab: () -> Void
 
-    @State private var markdownText: String = MarkdownTemplate.presets[0].content
+    @AppStorage("miaoprint.markdownDraft") private var markdownText: String = MarkdownTemplate.presets[0].content
     @State private var style = MarkdownStyleOptions()
     @State private var showStyleSheet = false
     @State private var isRendering = false
@@ -82,11 +82,11 @@ struct MarkdownPrintView: View {
                             Label("清空内容", systemImage: "trash")
                         }
                     } label: {
-                        Label("模板", systemImage: "sparkles.rectangle.stack")
+                        MiaoInlineIconLabel(title: "模板", systemImage: "sparkles.rectangle.stack", spacing: 5)
                             .font(.caption.weight(.semibold))
                             .foregroundStyle(MiaoTheme.accent)
                             .padding(.horizontal, 12)
-                            .frame(minHeight: 32)
+                            .frame(minHeight: 34)
                             .background(Capsule().fill(MiaoTheme.bannerTint))
                             .overlay(Capsule().stroke(MiaoTheme.border, lineWidth: 1))
                     }
@@ -94,7 +94,7 @@ struct MarkdownPrintView: View {
                     Button {
                         showStyleSheet = true
                     } label: {
-                        Label("排版", systemImage: "textformat.size")
+                        MiaoInlineIconLabel(title: "排版", systemImage: "textformat.size", spacing: 5)
                     }
                     .buttonStyle(MiaoSecondaryButtonStyle(compact: true))
                 }
@@ -116,7 +116,7 @@ struct MarkdownPrintView: View {
                             mode = .preview
                             triggerRender()
                         } label: {
-                            Label("刷新预览", systemImage: "eye")
+                            MiaoInlineIconLabel(title: "预览", systemImage: "eye", spacing: 6)
                         }
                         .buttonStyle(MiaoSecondaryButtonStyle(compact: false))
                         .disabled(isEmptyText || isRendering)
@@ -231,7 +231,8 @@ struct MarkdownPrintView: View {
                     ThermalPaperPreviewCard(
                         image: job.previewImage,
                         widthPixels: job.widthPixels,
-                        heightLines: job.heightLines
+                        heightLines: job.heightLines,
+                        dpi: ble.selectedModel.dpi
                     )
                 } else {
                     MiaoCard {

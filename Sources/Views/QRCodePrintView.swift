@@ -129,7 +129,8 @@ struct QRCodePrintView: View {
                             ThermalPaperPreviewCard(
                                 image: job.previewImage,
                                 widthPixels: job.widthPixels,
-                                heightLines: job.heightLines
+                                heightLines: job.heightLines,
+                                dpi: ble.selectedModel.dpi
                             )
                         }
                     }
@@ -150,7 +151,7 @@ struct QRCodePrintView: View {
                         }
                         ble.printJob(job)
                     } label: {
-                        Label("打印\(codeMode.rawValue)", systemImage: "printer.fill")
+                        MiaoInlineIconLabel(title: "打印\(codeMode.rawValue)", systemImage: "printer.fill", spacing: 8)
                     }
                     .buttonStyle(MiaoPrimaryButtonStyle(isDisabled: previewJob == nil || ble.isPrinting))
                     .disabled(previewJob == nil || ble.isPrinting)

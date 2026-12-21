@@ -105,6 +105,52 @@ struct MiaoSectionHeader: View {
     }
 }
 
+/// Strictly single-line, vertically centered icon + text label (never wraps or misaligns icon).
+struct MiaoInlineIconLabel: View {
+    let title: String
+    let systemImage: String
+    var spacing: CGFloat = 6
+
+    var body: some View {
+        HStack(alignment: .center, spacing: spacing) {
+            Image(systemName: systemImage)
+                .imageScale(.medium)
+            Text(title)
+                .lineLimit(1)
+                .minimumScaleFactor(0.85)
+        }
+    }
+}
+
+/// Vertical action tile (centered icon above single-line label) for 3-column quick action rows.
+struct MiaoActionTileLabel: View {
+    let title: String
+    let systemImage: String
+
+    var body: some View {
+        VStack(spacing: 6) {
+            Image(systemName: systemImage)
+                .font(.system(size: 18, weight: .semibold))
+                .foregroundStyle(MiaoTheme.accent)
+                .frame(height: 22)
+            Text(title)
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.primary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.85)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 12)
+        .padding(.horizontal, 8)
+        .background(MiaoTheme.surface)
+        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .stroke(MiaoTheme.border, lineWidth: 1)
+        )
+    }
+}
+
 /// Primary capsule button matching LiveContainer's signature action pill.
 struct MiaoPrimaryButtonStyle: ButtonStyle {
     var isDisabled: Bool = false
@@ -113,6 +159,8 @@ struct MiaoPrimaryButtonStyle: ButtonStyle {
         configuration.label
             .font(.subheadline.weight(.semibold))
             .foregroundStyle(MiaoTheme.onAccent)
+            .lineLimit(1)
+            .minimumScaleFactor(0.85)
             .padding(.horizontal, 18)
             .frame(minHeight: 48)
             .frame(maxWidth: .infinity)
@@ -133,8 +181,10 @@ struct MiaoSecondaryButtonStyle: ButtonStyle {
         configuration.label
             .font((compact ? Font.caption : Font.subheadline).weight(.semibold))
             .foregroundStyle(MiaoTheme.accent)
-            .padding(.horizontal, compact ? 12 : 16)
-            .frame(minHeight: compact ? 32 : 44)
+            .lineLimit(1)
+            .minimumScaleFactor(0.85)
+            .padding(.horizontal, compact ? 12 : 14)
+            .frame(minHeight: compact ? 34 : 44)
             .background(
                 Capsule()
                     .fill(MiaoTheme.bannerTint.opacity(configuration.isPressed ? 1.5 : 1.0))
@@ -176,7 +226,7 @@ struct ConnectionStatusPill: View {
 
     var body: some View {
         Button(action: onTap) {
-            HStack(spacing: 6) {
+            HStack(alignment: .center, spacing: 6) {
                 Circle()
                     .fill(ble.isReadyToPrint ? MiaoTheme.accent : Color.orange)
                     .frame(width: 8, height: 8)
@@ -188,6 +238,7 @@ struct ConnectionStatusPill: View {
                     Text("\(bat)%")
                         .font(.caption2.monospacedDigit().weight(.medium))
                         .foregroundStyle(MiaoTheme.accent)
+                        .lineLimit(1)
                 }
             }
             .padding(.horizontal, 11)
@@ -197,6 +248,26 @@ struct ConnectionStatusPill: View {
             .overlay(Capsule().stroke(MiaoTheme.border, lineWidth: 1))
         }
         .buttonStyle(.plain)
+    }
+}
+
+/// Lightweight floating top toast banner.
+struct MiaoToastBanner: View {
+    let message: String
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "checkmark.circle.fill")
+                .foregroundStyle(MiaoTheme.onAccent)
+            Text(message)
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(MiaoTheme.onAccent)
+                .lineLimit(1)
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 10)
+        .background(Capsule().fill(MiaoTheme.accent))
+        .shadow(color: .black.opacity(0.16), radius: 10, y: 4)
     }
 }
 
@@ -215,6 +286,7 @@ struct PrintProgressBanner: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(ble.printStatusMessage.isEmpty ? "正在打印..." : ble.printStatusMessage)
                         .font(.subheadline.weight(.semibold))
+                        .lineLimit(1)
                     Text("进度 \(Int(ble.printProgress * 100))%")
                         .font(.caption2.monospacedDigit())
                         .foregroundStyle(.secondary)
@@ -239,46 +311,96 @@ struct PrintProgressBanner: View {
     }
 }
 
-/// WYSIWYG thermal paper preview card.
+/// WYSIWYG thermal paper preview card with paper length estimate & tap-to-zoom.
 struct ThermalPaperPreviewCard: View {
     let image: UIImage
     let widthPixels: Int
     let heightLines: Int
-    var trailingBadge: String? = nil
+    var dpi: Int = 300
+    var onClear: (() -> Void)? = nil
+
+    @State private var showFullPreview = false
+
+    private var estimatedLengthCM: String {
+        let cm = Double(heightLines) / Double(max(100, dpi)) * 2.54
+        return String(format: "约 %.1f cm", cm)
+    }
 
     var body: some View {
         MiaoCard(padding: 14) {
             VStack(spacing: 10) {
-                HStack {
-                    Label("热敏预览", systemImage: "eye.fill")
+                HStack(spacing: 8) {
+                    MiaoInlineIconLabel(title: "热敏预览", systemImage: "eye.fill", spacing: 5)
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(MiaoTheme.accent)
+
                     Spacer()
-                    Text("\(widthPixels) × \(heightLines) px")
+
+                    Text("\(estimatedLengthCM) · \(widthPixels)×\(heightLines)")
                         .font(.caption2.monospacedDigit().weight(.medium))
                         .foregroundStyle(.secondary)
+                        .lineLimit(1)
                         .padding(.horizontal, 8)
-                        .padding(.vertical, 3)
+                        .padding(.vertical, 4)
                         .background(MiaoTheme.subtleSurface)
                         .clipShape(Capsule())
-                    if let trailingBadge {
-                        Text(trailingBadge)
-                            .font(.caption2.weight(.semibold))
-                            .foregroundStyle(MiaoTheme.accent)
+
+                    if let onClear {
+                        Button(action: onClear) {
+                            Image(systemName: "xmark")
+                                .font(.caption2.weight(.bold))
+                                .foregroundStyle(.secondary)
+                                .frame(width: 24, height: 24)
+                                .background(Circle().fill(MiaoTheme.subtleSurface))
+                        }
+                        .buttonStyle(.plain)
                     }
                 }
 
-                Image(uiImage: image)
-                    .resizable()
-                    .interpolation(.none)
-                    .scaledToFit()
-                    .background(Color.white)
-                    .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 10, style: .continuous)
-                            .stroke(Color.black.opacity(0.14), lineWidth: 1)
-                    )
-                    .shadow(color: .black.opacity(0.06), radius: 6, y: 2)
+                Button {
+                    showFullPreview = true
+                } label: {
+                    Image(uiImage: image)
+                        .resizable()
+                        .interpolation(.none)
+                        .scaledToFit()
+                        .frame(maxHeight: 360)
+                        .frame(maxWidth: .infinity)
+                        .background(Color.white)
+                        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                .stroke(Color.black.opacity(0.14), lineWidth: 1)
+                        )
+                        .shadow(color: .black.opacity(0.06), radius: 6, y: 2)
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .sheet(isPresented: $showFullPreview) {
+            NavigationStack {
+                ScrollView {
+                    Image(uiImage: image)
+                        .resizable()
+                        .interpolation(.none)
+                        .scaledToFit()
+                        .background(Color.white)
+                        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                .stroke(Color.black.opacity(0.14), lineWidth: 1)
+                        )
+                        .padding(16)
+                }
+                .background(MiaoTheme.canvas.ignoresSafeArea())
+                .navigationTitle("预览 (\(estimatedLengthCM))")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("完成") { showFullPreview = false }
+                            .fontWeight(.semibold)
+                    }
+                }
             }
         }
     }

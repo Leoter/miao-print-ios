@@ -1,3 +1,4 @@
+import CoreBluetooth
 import SwiftUI
 import UIKit
 
@@ -64,7 +65,7 @@ struct DeviceControlView: View {
                                     Button {
                                         ble.feedPaper(lines: 100)
                                     } label: {
-                                        Label("走纸", systemImage: "arrow.up.doc")
+                                        MiaoInlineIconLabel(title: "走纸", systemImage: "arrow.up.doc", spacing: 5)
                                             .frame(maxWidth: .infinity)
                                     }
                                     .buttonStyle(MiaoSecondaryButtonStyle(compact: true))
@@ -72,7 +73,7 @@ struct DeviceControlView: View {
                                     Button {
                                         ble.printHardwareSelfTest()
                                     } label: {
-                                        Label("自检页", systemImage: "doc.plaintext")
+                                        MiaoInlineIconLabel(title: "自检页", systemImage: "doc.plaintext", spacing: 5)
                                             .frame(maxWidth: .infinity)
                                     }
                                     .buttonStyle(MiaoSecondaryButtonStyle(compact: true))
@@ -118,7 +119,7 @@ struct DeviceControlView: View {
                                     Button {
                                         ble.startScan()
                                     } label: {
-                                        Label("扫描附近喵喵机", systemImage: "magnifyingglass")
+                                        MiaoInlineIconLabel(title: "扫描附近喵喵机", systemImage: "magnifyingglass", spacing: 6)
                                     }
                                     .buttonStyle(MiaoPrimaryButtonStyle())
                                 }
@@ -162,13 +163,22 @@ struct DeviceControlView: View {
 
                                         Spacer()
 
-                                        Button("连接") {
+                                        Button {
                                             ble.connect(to: item)
+                                        } label: {
+                                            if ble.connectingPeripheralID == item.id {
+                                                ProgressView()
+                                                    .controlSize(.small)
+                                                    .tint(MiaoTheme.onAccent)
+                                                    .frame(width: 44, height: 32)
+                                            } else {
+                                                Text("连接")
+                                                    .font(.caption.weight(.semibold))
+                                                    .foregroundStyle(MiaoTheme.onAccent)
+                                                    .padding(.horizontal, 14)
+                                                    .frame(height: 32)
+                                            }
                                         }
-                                        .font(.caption.weight(.semibold))
-                                        .foregroundStyle(MiaoTheme.onAccent)
-                                        .padding(.horizontal, 14)
-                                        .frame(height: 32)
                                         .background(Capsule().fill(MiaoTheme.accent))
                                         .buttonStyle(.plain)
                                     }
@@ -179,7 +189,7 @@ struct DeviceControlView: View {
                                 Button {
                                     ble.startScan()
                                 } label: {
-                                    Label("重新扫描", systemImage: "arrow.clockwise")
+                                    MiaoInlineIconLabel(title: "重新扫描", systemImage: "arrow.clockwise", spacing: 6)
                                         .frame(maxWidth: .infinity)
                                 }
                                 .buttonStyle(MiaoSecondaryButtonStyle(compact: false))
@@ -279,6 +289,11 @@ struct DeviceControlView: View {
             .background(MiaoTheme.canvas.ignoresSafeArea())
             .navigationTitle("设备管理")
             .navigationBarTitleDisplayMode(.inline)
+            .onAppear {
+                if !ble.isReadyToPrint && ble.connectedPeripheral == nil && !ble.isScanning && ble.bluetoothState == .poweredOn {
+                    ble.startScan()
+                }
+            }
         }
     }
 
@@ -405,7 +420,7 @@ struct BLEDiagnosticsView: View {
                             Button {
                                 copyLogs()
                             } label: {
-                                Label(copied ? "已复制" : "复制完整诊断日志", systemImage: "doc.on.doc")
+                                MiaoInlineIconLabel(title: copied ? "已复制" : "复制完整诊断日志", systemImage: "doc.on.doc", spacing: 5)
                             }
                             .buttonStyle(MiaoSecondaryButtonStyle(compact: true))
 

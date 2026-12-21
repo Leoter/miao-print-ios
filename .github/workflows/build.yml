@@ -44,14 +44,14 @@ jobs:
           mkdir -p Payload
           cp -R build/MiaoPrint.xcarchive/Products/Applications/MiaoPrint.app Payload/
           ldid -SMiaoPrint.entitlements Payload/MiaoPrint.app/MiaoPrint
-          zip -qry MiaoPrint-1.1.0-unsigned.ipa Payload
-          ls -lh MiaoPrint-1.1.0-unsigned.ipa
-          python3 verify.py MiaoPrint-1.1.0-unsigned.ipa
+          zip -qry MiaoPrint-1.2.0-unsigned.ipa Payload
+          ls -lh MiaoPrint-1.2.0-unsigned.ipa
+          python3 verify.py MiaoPrint-1.2.0-unsigned.ipa
 
       - uses: actions/upload-artifact@v4
         with:
           name: MiaoPrint-IPA
-          path: MiaoPrint-1.1.0-unsigned.ipa
+          path: MiaoPrint-1.2.0-unsigned.ipa
           if-no-files-found: error
 
       - uses: actions/upload-artifact@v4
