@@ -6,20 +6,11 @@ struct ImagePrintView: View {
     @EnvironmentObject var ble: PaperangBLEManager
     var switchToDeviceTab: () -> Void
 
-    enum QuickPreset: String, CaseIterable, Identifiable {
-        case comic = "图文/截图"
-        case photo = "人像/照片"
-        case document = "文字去底"
-
-        var id: String { rawValue }
-    }
-
     @State private var selectedPhotoItem: PhotosPickerItem?
     @State private var sourceImage: UIImage?
     @State private var processedJob: ThermalPrintJob?
     @State private var options = ThermalProcessOptions()
-    @State private var activePreset: QuickPreset? = .comic
-    @State private var showAdvancedTuning = false
+    @State private var showFineTuning = false
     @State private var showCamera = false
     @State private var isProcessing = false
 
@@ -83,25 +74,25 @@ struct ImagePrintView: View {
                             }
                         }
 
-                        // Scene presets + collapsible fine-tuning card
-                        MiaoSectionHeader(title: "效果预设与微调", trailing: ble.selectedModel.shortName)
+                        // Print Mode & Fine-tuning Card
+                        MiaoSectionHeader(title: "打印模式", trailing: ble.selectedModel.shortName)
 
                         MiaoCard {
                             VStack(alignment: .leading, spacing: 14) {
-                                // 3-column scene preset pills
-                                HStack(spacing: 8) {
-                                    ForEach(QuickPreset.allCases) { preset in
-                                        let selected = activePreset == preset
+                                // 4 plain-Chinese modes; selecting a mode automatically updates threshold / brightness / contrast
+                                LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 8) {
+                                    ForEach(DitherAlgorithm.allCases) { mode in
+                                        let selected = options.algorithm == mode
                                         Button {
-                                            applyPreset(preset)
+                                            selectMode(mode)
                                         } label: {
-                                            Text(preset.rawValue)
-                                                .font(.caption.weight(.semibold))
+                                            Text(mode.rawValue)
+                                                .font(.subheadline.weight(.semibold))
                                                 .foregroundStyle(selected ? MiaoTheme.onAccent : .primary)
                                                 .lineLimit(1)
                                                 .minimumScaleFactor(0.85)
                                                 .frame(maxWidth: .infinity)
-                                                .padding(.vertical, 9)
+                                                .padding(.vertical, 10)
                                                 .background(
                                                     RoundedRectangle(cornerRadius: 12, style: .continuous)
                                                         .fill(selected ? MiaoTheme.accent : MiaoTheme.subtleSurface)
@@ -111,6 +102,10 @@ struct ImagePrintView: View {
                                     }
                                 }
 
+                                Text(options.algorithm.subtitle)
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+
                                 // Quick orientation / invert row
                                 HStack(spacing: 8) {
                                     toggleChip(title: "旋转 90°", systemImage: "rotate.right", isOn: $options.rotate90Clockwise)
@@ -119,21 +114,21 @@ struct ImagePrintView: View {
 
                                 Divider().overlay(MiaoTheme.border)
 
-                                // Collapsible fine-tuning
+                                // Collapsible fine-tuning sliders
                                 Button {
                                     withAnimation(.easeInOut(duration: 0.2)) {
-                                        showAdvancedTuning.toggle()
+                                        showFineTuning.toggle()
                                     }
                                 } label: {
                                     HStack {
                                         MiaoInlineIconLabel(
-                                            title: "高级参数（\(options.algorithm.rawValue)）",
+                                            title: "画面微调（阈值 \(options.threshold) · 对比 \(String(format: "%.2fx", options.contrast))）",
                                             systemImage: "slider.horizontal.3"
                                         )
                                         .font(.caption.weight(.semibold))
                                         .foregroundStyle(MiaoTheme.accent)
                                         Spacer()
-                                        Image(systemName: showAdvancedTuning ? "chevron.up" : "chevron.down")
+                                        Image(systemName: showFineTuning ? "chevron.up" : "chevron.down")
                                             .font(.caption.weight(.semibold))
                                             .foregroundStyle(.secondary)
                                     }
@@ -141,53 +136,23 @@ struct ImagePrintView: View {
                                 }
                                 .buttonStyle(.plain)
 
-                                if showAdvancedTuning {
+                                if showFineTuning {
                                     VStack(alignment: .leading, spacing: 14) {
-                                        LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 8) {
-                                            ForEach(DitherAlgorithm.allCases) { algo in
-                                                let selected = options.algorithm == algo
-                                                Button {
-                                                    activePreset = nil
-                                                    options.algorithm = algo
-                                                } label: {
-                                                    Text(algo.rawValue)
-                                                        .font(.caption.weight(.semibold))
-                                                        .foregroundStyle(selected ? MiaoTheme.onAccent : .primary)
-                                                        .lineLimit(1)
-                                                        .minimumScaleFactor(0.85)
-                                                        .frame(maxWidth: .infinity)
-                                                        .padding(.vertical, 8)
-                                                        .background(
-                                                            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                                                .fill(selected ? MiaoTheme.accent : MiaoTheme.subtleSurface)
-                                                        )
-                                                }
-                                                .buttonStyle(.plain)
-                                            }
-                                        }
-
-                                        Text(options.algorithm.subtitle)
-                                            .font(.caption)
-                                            .foregroundStyle(.secondary)
-
                                         sliderRow(
-                                            title: "黑白阈值",
+                                            title: "黑白深浅",
                                             valueText: "\(options.threshold)",
                                             value: Binding(
                                                 get: { Double(options.threshold) },
-                                                set: { activePreset = nil; options.threshold = Int($0) }
+                                                set: { options.threshold = Int($0) }
                                             ),
                                             range: 40...220,
                                             step: 1
                                         )
 
                                         sliderRow(
-                                            title: "亮度微调",
+                                            title: "亮度",
                                             valueText: String(format: "%+.0f%%", options.brightness * 100),
-                                            value: Binding(
-                                                get: { options.brightness },
-                                                set: { activePreset = nil; options.brightness = $0 }
-                                            ),
+                                            value: $options.brightness,
                                             range: -0.4...0.4,
                                             step: 0.02
                                         )
@@ -195,18 +160,15 @@ struct ImagePrintView: View {
                                         sliderRow(
                                             title: "对比度",
                                             valueText: String(format: "%.2fx", options.contrast),
-                                            value: Binding(
-                                                get: { options.contrast },
-                                                set: { activePreset = nil; options.contrast = $0 }
-                                            ),
+                                            value: $options.contrast,
                                             range: 0.6...2.0,
                                             step: 0.05
                                         )
 
                                         HStack {
                                             Spacer()
-                                            Button("恢复默认") {
-                                                applyPreset(.comic)
+                                            Button("重置当前模式参数") {
+                                                selectMode(options.algorithm)
                                                 options.rotate90Clockwise = false
                                                 options.invert = false
                                             }
@@ -286,6 +248,13 @@ struct ImagePrintView: View {
         }
     }
 
+    private func selectMode(_ mode: DitherAlgorithm) {
+        options.algorithm = mode
+        options.threshold = mode.recommendedThreshold
+        options.brightness = mode.recommendedBrightness
+        options.contrast = mode.recommendedContrast
+    }
+
     @ViewBuilder
     private func quickActionTiles(hasImage: Bool) -> some View {
         HStack(spacing: 10) {
@@ -327,28 +296,6 @@ struct ImagePrintView: View {
                 )
         }
         .buttonStyle(.plain)
-    }
-
-    private func applyPreset(_ preset: QuickPreset) {
-        activePreset = preset
-        switch preset {
-        case .comic:
-            options.algorithm = .atkinson
-            options.threshold = 148
-            options.brightness = 0.0
-            options.contrast = 1.05
-        case .photo:
-            options.algorithm = .floydSteinberg
-            options.threshold = 135
-            options.brightness = 0.04
-            options.contrast = 1.15
-        case .document:
-            // High contrast & bright lift to cleanly strip paper/gray background for notes & homework
-            options.algorithm = .threshold
-            options.threshold = 168
-            options.brightness = 0.14
-            options.contrast = 1.55
-        }
     }
 
     private func sliderRow(

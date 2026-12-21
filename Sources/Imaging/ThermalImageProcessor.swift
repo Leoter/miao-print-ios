@@ -3,19 +3,46 @@ import CoreImage
 import UIKit
 
 enum DitherAlgorithm: String, CaseIterable, Identifiable {
-    case atkinson = "Atkinson 抖动"
-    case floydSteinberg = "Floyd-Steinberg"
-    case bayer = "Bayer 网点"
-    case threshold = "锐利阈值"
+    case atkinson = "图文模式"
+    case floydSteinberg = "照片模式"
+    case threshold = "文字模式"
+    case bayer = "复古网点"
 
     var id: String { rawValue }
 
     var subtitle: String {
         switch self {
-        case .atkinson: return "高光干净，适合图文/漫画/截图"
-        case .floydSteinberg: return "灰度过渡最细腻，适合照片"
-        case .bayer: return "复古颗粒网点风格"
-        case .threshold: return "纯黑白无噪点，适合文字/Markdown/二维码"
+        case .atkinson: return "高光干净不糊黑，适合截图、漫画与图文"
+        case .floydSteinberg: return "明暗过渡细腻，适合人像与风景照片"
+        case .threshold: return "自动提亮去灰底，适合文档、错题与单据"
+        case .bayer: return "颗粒网点质感，适合手账与复古插画"
+        }
+    }
+
+    var recommendedThreshold: Int {
+        switch self {
+        case .atkinson: return 148
+        case .floydSteinberg: return 136
+        case .threshold: return 168
+        case .bayer: return 145
+        }
+    }
+
+    var recommendedBrightness: Double {
+        switch self {
+        case .atkinson: return 0.0
+        case .floydSteinberg: return 0.04
+        case .threshold: return 0.14
+        case .bayer: return 0.0
+        }
+    }
+
+    var recommendedContrast: Double {
+        switch self {
+        case .atkinson: return 1.05
+        case .floydSteinberg: return 1.15
+        case .threshold: return 1.55
+        case .bayer: return 1.10
         }
     }
 }
